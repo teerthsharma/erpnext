@@ -225,6 +225,9 @@ def get_cost_center_allocation_data(company, posting_date, cost_center):
 
 def merge_similar_entries(gl_map, precision=None):
 	merged_gl_map = []
+	# merge_key -> the first entry emitted for that key, which stays the
+	# representative its class accumulates into
+	merge_heads = {}
 	accounting_dimensions = get_accounting_dimensions()
 	merge_properties = get_merge_properties(accounting_dimensions)
 
@@ -236,7 +239,7 @@ def merge_similar_entries(gl_map, precision=None):
 		entry.merge_key = get_merge_key(entry, merge_properties)
 		# if there is already an entry in this account then just add it
 		# to that entry
-		same_head = check_if_in_list(entry, merged_gl_map)
+		same_head = merge_heads.get(entry.merge_key)
 		if same_head:
 			same_head.debit = flt(same_head.debit) + flt(entry.debit)
 			same_head.debit_in_account_currency = flt(same_head.debit_in_account_currency) + flt(
@@ -253,6 +256,7 @@ def merge_similar_entries(gl_map, precision=None):
 				entry.credit_in_transaction_currency
 			)
 		else:
+			merge_heads[entry.merge_key] = entry
 			merged_gl_map.append(entry)
 
 	company = gl_map[0].company if gl_map else erpnext.get_default_company()
@@ -305,12 +309,6 @@ def get_merge_key(entry, merge_properties):
 		merge_key.append(entry.get(fieldname, ""))
 
 	return tuple(merge_key)
-
-
-def check_if_in_list(gle, gl_map):
-	for e in gl_map:
-		if e.merge_key == gle.merge_key:
-			return e
 
 
 def toggle_debit_credit_if_negative(gl_map):
